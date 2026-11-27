@@ -31,6 +31,8 @@ jobs:
           server-username-env-var: CENTRAL_USERNAME
           server-password-env-var: CENTRAL_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          # setup-java defaults to GPG_PASSPHRASE, use the name the maven-gpg-plugin and the step below use
+          gpg-passphrase-env-var: MAVEN_GPG_PASSPHRASE
 
       # Releases on Maven Central are immutable, so only unpublished versions are deployed
       - name: Check whether the version is already published
