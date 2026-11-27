@@ -168,20 +168,3 @@ MPRIS mpris = new MPRISBuilder()
     .setCanControl(true)
     .build("example");
 ```
-
-## Publishing
-
-Pushes to `master` that change `src/main` or `pom.xml` run the [publish workflow](.github/workflows/publish.yml).
-It publishes to Maven Central if the version in `pom.xml` is not published yet, so bump the version to release changes.
-
-The workflow needs these repository secrets:
-
-| Secret | Content |
-| --- | --- |
-| `CENTRAL_USERNAME` | Username of a [Central Portal](https://central.sonatype.com) user token |
-| `CENTRAL_PASSWORD` | Password of that token |
-| `GPG_PRIVATE_KEY` | ASCII armored private signing key (`gpg --armor --export-secret-keys <key id>`) |
-| `GPG_PASSPHRASE` | Passphrase of the key |
-
-The namespace `de.werwolf2303` has to be verified in the Central Portal, and the public key has to be uploaded to a
-key server such as `keyserver.ubuntu.com`.
