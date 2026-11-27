@@ -1,5 +1,7 @@
 package org.mpris.mpris;
 
+import org.freedesktop.dbus.types.UInt32;
+import org.freedesktop.dbus.TypeRef;
 import org.freedesktop.dbus.DBusPath;
 import org.freedesktop.dbus.Struct;
 import org.freedesktop.dbus.annotations.DBusInterfaceName;
@@ -12,13 +14,15 @@ import org.freedesktop.dbus.messages.DBusSignal;
 import java.util.List;
 
 /**
+ * Access to the playlists of the media player
+ *
  * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Playlists_Interface.html">Interface MediaPlayer2.Playlists</a>
  * @since 2.1
  */
 
 @DBusInterfaceName("org.mpris.MediaPlayer2.Playlists")
-@DBusProperty(name = "PlaylistCount", type = Integer.class, access = DBusProperty.Access.READ)
-@DBusProperty(name = "Orderings", type = List.class, access = DBusProperty.Access.READ)
+@DBusProperty(name = "PlaylistCount", type = UInt32.class, access = DBusProperty.Access.READ)
+@DBusProperty(name = "Orderings", type = Playlists.StringListType.class, access = DBusProperty.Access.READ)
 @DBusProperty(name = "ActivePlaylist", type = Playlists.Maybe_Playlist.class, access = DBusProperty.Access.READ)
 public interface Playlists extends DBusInterface {
     /**
@@ -29,6 +33,10 @@ public interface Playlists extends DBusInterface {
      * if the media player is operating in a "jukebox" mode, it may just append the playlist to the list of upcoming tracks, and skip to the first track in the playlist.
      * @param PlaylistId The id of the playlist to activate.
      */
+    /** D-Bus type as, used for introspection */
+    interface StringListType extends TypeRef<List<String>> {
+    }
+
     void ActivatePlaylist(DBusPath PlaylistId);
 
     /**
@@ -96,39 +104,6 @@ public interface Playlists extends DBusInterface {
 
     /**
      * A data signal describing a playlist.
-     */
-    class PlaylistSignal extends DBusSignal {
-        private DBusPath id;
-        private String name;
-        private String icon;
-
-        /**
-         * @param id A unique identifier for the playlist. This should remain the same if the playlist is renamed.
-         * @param name The name of the playlist, typically given by the user.
-         * @param icon The URI of an (optional) icon.
-         */
-        public PlaylistSignal(DBusPath id, String name, String icon) throws DBusException {
-            super("/org/mpris/MediaPlayer2/Playlists");
-            this.id = id;
-            this.name = name;
-            this.icon = icon;
-        }
-
-        public DBusPath getId() {
-            return id;
-        }
-
-        public String getName() {
-            return name;
-        }
-
-        public String getIcon() {
-            return icon;
-        }
-    }
-
-    /**
-     * A data structure describing a playlist.
      */
     class Playlist extends Struct {
         @Position(0)

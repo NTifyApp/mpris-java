@@ -4,15 +4,42 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>org.mpris</groupId>
+    <groupId>de.werwolf2303</groupId>
     <artifactId>mpris-java</artifactId>
-    <version>Nightly</version>
+    <version>2.0.0</version>
+
+    <name>mpris-java</name>
+    <description>Pure Java implementation of the MPRIS D-Bus Interface Specification</description>
+    <url>https://github.com/NTifyApp/mpris-java</url>
+
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://github.com/NTifyApp/mpris-java/blob/master/LICENSE</url>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>werwolf2303</id>
+            <name>Gianluca Beil</name>
+            <url>https://github.com/werwolf2303</url>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/NTifyApp/mpris-java.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/NTifyApp/mpris-java.git</developerConnection>
+        <url>https://github.com/NTifyApp/mpris-java</url>
+    </scm>
 
     <properties>
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
         <intellij.version>241.17011.79</intellij.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Phase of the local jar with dependencies, disabled when releasing -->
+        <fat.jar.phase>package</fat.jar.phase>
     </properties>
 
     <dependencies>
@@ -43,9 +70,10 @@
         <plugins>
             <plugin>
                 <artifactId>maven-assembly-plugin</artifactId>
+                <version>3.8.0</version>
                 <executions>
                     <execution>
-                        <phase>package</phase>
+                        <phase>${fat.jar.phase}</phase>
                         <goals>
                             <goal>single</goal>
                         </goals>
@@ -63,10 +91,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-javadoc-plugin</artifactId>
-
-                <configuration>
-                    <outputDirectory>${project.basedir}/docs</outputDirectory>
-                </configuration>
+                <version>3.12.0</version>
 
                 <executions>
                     <execution>
@@ -75,9 +100,88 @@
                         <goals>
                             <goal>javadoc</goal>
                         </goals>
+                        <configuration>
+                            <outputDirectory>${project.basedir}/docs</outputDirectory>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Compile against the Java 8 API when building with a newer JDK -->
+        <profile>
+            <id>java8-api</id>
+            <activation>
+                <jdk>[9,)</jdk>
+            </activation>
+            <properties>
+                <maven.compiler.release>8</maven.compiler.release>
+            </properties>
+        </profile>
+
+        <!-- Publishing to Maven Central: mvn -P release deploy -->
+        <profile>
+            <id>release</id>
+            <properties>
+                <!-- The published jar must not bundle its dependencies -->
+                <fat.jar.phase>none</fat.jar.phase>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <version>3.3.1</version>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals>
+                                    <goal>jar-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.8</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>true</autoPublish>
+                            <waitUntil>published</waitUntil>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

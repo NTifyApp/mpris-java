@@ -1,5 +1,7 @@
 package org.mpris.mpris;
 
+import org.freedesktop.dbus.types.Variant;
+import org.freedesktop.dbus.TypeRef;
 import org.freedesktop.dbus.DBusPath;
 import org.freedesktop.dbus.annotations.DBusInterfaceName;
 import org.freedesktop.dbus.annotations.DBusProperty;
@@ -10,6 +12,8 @@ import org.freedesktop.dbus.messages.DBusSignal;
 import java.util.Map;
 
 /**
+ * Playback control
+ *
  * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html">Interface MediaPlayer2.Player</a>
  */
 
@@ -18,9 +22,9 @@ import java.util.Map;
 @DBusProperty(name = "LoopStatus", type = String.class, access = DBusProperty.Access.READ_WRITE)
 @DBusProperty(name = "Rate", type = Double.class, access = DBusProperty.Access.READ_WRITE)
 @DBusProperty(name = "Shuffle", type = Boolean.class, access = DBusProperty.Access.READ_WRITE)
-@DBusProperty(name = "Metadata", type = Map.class, access = DBusProperty.Access.READ) //Map<String, Variant<?>>
+@DBusProperty(name = "Metadata", type = Player.MetadataType.class, access = DBusProperty.Access.READ)
 @DBusProperty(name = "Volume", type = Double.class, access = DBusProperty.Access.READ_WRITE)
-@DBusProperty(name = "Position", type = Integer.class, access = DBusProperty.Access.READ)
+@DBusProperty(name = "Position", type = Long.class, access = DBusProperty.Access.READ)
 @DBusProperty(name = "MinimumRate", type = Double.class, access = DBusProperty.Access.READ)
 @DBusProperty(name = "MaximumRate", type = Double.class, access = DBusProperty.Access.READ)
 @DBusProperty(name = "CanGoNext", type = Boolean.class, access = DBusProperty.Access.READ)
@@ -129,6 +133,10 @@ public interface Player extends DBusInterface {
      * This signal does not need to be emitted when playback starts or when the track changes, unless the track is starting at an unexpected position.
      * An expected position would be the last known one when going from Paused to Playing, and 0 when going from Stopped to Playing.
      */
+    /** D-Bus type a{sv} of the Metadata property, used for introspection */
+    interface MetadataType extends TypeRef<Map<String, Variant<?>>> {
+    }
+
     class Seeked extends DBusSignal {
         private final long timeInUs;
 
@@ -136,8 +144,8 @@ public interface Player extends DBusInterface {
          * @param _timeInUs The new position, in microseconds.
          * @throws DBusException
          */
-        public Seeked(long _timeInUs) throws DBusException {
-            super("/org/mpris/MediaPlayer2");
+        public Seeked(String objectPath, long _timeInUs) throws DBusException {
+            super(objectPath, _timeInUs);
             timeInUs = _timeInUs;
         }
 

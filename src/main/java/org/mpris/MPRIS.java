@@ -12,6 +12,7 @@ import org.freedesktop.dbus.types.Variant;
 import org.mpris.mpris.*;
 
 import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.*;
@@ -76,6 +77,8 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
         }};
 
         if(((Variant<Boolean>) this.mediaPlayerValues.get("HasTrackList")).getValue()) {
+            if(trackList == null)
+                throw new IllegalArgumentException("HasTrackList is true, but no TrackList was added");
             exportedInterfaces.add(TrackList.class);
             this.trackList = trackList;
             this.trackList.setConnection(connection);
@@ -94,69 +97,23 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
                 new InvocationHandler() {
                     @Override
                     public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
-                        return intercept(proxy, method, args);
+                        return intercept(method, args);
                     }
                 }
         ));
         connection.requestBusName("org.mpris.MediaPlayer2." + playerName);
     }
 
-    private Object intercept(Object proxy, Method method, Object[] args) throws Throwable {
-        if(trackList != null || playlists != null) {
-            switch (method.getName()) {
-                case "Get":
-                    if(args == null) break;
-                    if (args[0].toString().equals(MPRISObjectPaths.TRACKLIST.getPath())) {
-                        return trackList.Get(args[0].toString(), args[1].toString());
-                    } else if (args[0].toString().equals(MPRISObjectPaths.PLAYLISTS.getPath())) {
-                        return playlists.Get(args[0].toString(), args[1].toString());
-                    }
-                    break;
-                case "GetAll":
-                    if(args == null) break;
-                    if (args[0].toString().equals(MPRISObjectPaths.TRACKLIST.getPath())) {
-                        return trackList.GetAll(args[0].toString());
-                    } else if (args[0].toString().equals(MPRISObjectPaths.PLAYLISTS.getPath())) {
-                        return playlists.GetAll(args[0].toString());
-                    }
-                    break;
-                case "Set":
-                    if(args == null) break;
-                    if (args[0].toString().equals(MPRISObjectPaths.TRACKLIST.getPath())) {
-                        trackList.Set(args[0].toString(), args[1].toString(), (Variant<?>) args[2]);
-                        return null;
-                    } else if (args[0].toString().equals(MPRISObjectPaths.PLAYLISTS.getPath())) {
-                        playlists.Set(args[0].toString(), args[1].toString(), (Variant<?>) args[2]);
-                        return null;
-                    }
-                    break;
-
-                case "GetTracksMetadata":
-                    if(trackList == null) throw new DBusException("Player doesn't support TrackList");
-                    return trackList.GetTracksMetadata((List<DBusPath>) args[0]);
-                case "AddTrack":
-                    if(trackList == null) throw new DBusException("Player doesn't support TrackList");
-                    trackList.AddTrack((String) args[0], (DBusPath) args[1], (boolean) args[2]);
-                    return null;
-                case "RemoveTrack":
-                    if(trackList == null) throw new DBusException("Player doesn't support TrackList");
-                    trackList.RemoveTrack((DBusPath) args[0]);
-                    return null;
-                case "GoTo":
-                    if(trackList == null) throw new DBusException("Player doesn't support TrackList");
-                    trackList.GoTo((DBusPath) args[0]);
-                    return null;
-
-                case "ActivatePlaylist":
-                    if(playlists == null) throw new DBusException("Player doesn't support Playlists");
-                    playlists.ActivatePlaylist((DBusPath) args[0]);
-                    return null;
-                case "GetPlaylists":
-                    if(playlists == null) throw new DBusException("Player doesn't support Playlists");
-                    return playlists.GetPlaylists((int) args[0], (int) args[1], (String) args[2], (boolean) args[3]);
-            }
+    private Object intercept(Method method, Object[] args) throws Throwable {
+        Object target = self;
+        if (method.getDeclaringClass() == TrackList.class) target = trackList;
+        else if (method.getDeclaringClass() == Playlists.class) target = playlists;
+        try {
+            return method.invoke(target, args);
+        } catch (InvocationTargetException exception) {
+            // Keep the original exception, so that D-Bus clients receive the correct error name
+            throw exception.getCause();
         }
-        return method.invoke(self, args);
     }
 
     public PlaylistsImpl getPlaylists() {
@@ -225,7 +182,14 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
         update("HasTrackList", (Variant<?>) mediaPlayerValues.get("HasTrackList"), MPRISObjectPaths.MEDIAPLAYER2);
     }
 
+    /**
+     * Replaces the TrackList implementation. Only possible if TrackList support was added using the builder,
+     * as the exported D-Bus interfaces cannot be changed afterwards.
+     */
     public void setTrackList(TrackListImpl trackList) {
+        if(this.trackList == null || trackList == null)
+            throw new IllegalStateException("TrackList support can't be added or removed after building");
+        trackList.setConnection(connection);
         this.trackList = trackList;
     }
 
@@ -260,7 +224,7 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
      * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Media_Player.html#Property:SupportedUriSchemes">freedesktop.org</a>
      */
     public void setSupportedUriSchemes(String... supportedUriSchemes) throws DBusException {
-        this.mediaPlayerValues.put("SupportedUriSchemes", new Variant<>(supportedUriSchemes, "as"));
+        this.mediaPlayerValues.put("SupportedUriSchemes", new Variant<>(Arrays.asList(supportedUriSchemes), "as"));
         update("SupportedUriSchemes", (Variant<?>) mediaPlayerValues.get("SupportedUriSchemes"), MPRISObjectPaths.MEDIAPLAYER2);
     }
 
@@ -273,7 +237,7 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
      * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Media_Player.html#Property:SupportedMimeTypes">freedesktop.org</a>
      */
     public void setSupportedMimeTypes(String... supportedMimeTypes) throws DBusException {
-        this.mediaPlayerValues.put("SupportedMimeTypes", new Variant<>(supportedMimeTypes, "as"));
+        this.mediaPlayerValues.put("SupportedMimeTypes", new Variant<>(Arrays.asList(supportedMimeTypes), "as"));
         update("SupportedMimeTypes", (Variant<?>) mediaPlayerValues.get("SupportedMimeTypes"), MPRISObjectPaths.MEDIAPLAYER2);
     }
 
@@ -344,6 +308,7 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
      * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html#Property:Volume">freedesktop.org</a>
      */
     public void setVolume(double volume) throws DBusException {
+        if(volume < 0.0) volume = 0.0;
         this.playerValues.put("Volume", new Variant<>(volume));
         update("Volume", new Variant<>(volume), MPRISObjectPaths.PLAYER);
     }
@@ -354,7 +319,7 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
      * If the playback progresses in a way that is inconstistant with the Rate property, the Seeked signal is emited.
      * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html#Property:Position">freedesktop.org</a>
      */
-    public void setPosition(int microseconds) {
+    public void setPosition(long microseconds) {
         this.playerValues.put("Position", new Variant<>(microseconds, "x"));
     }
 
@@ -394,7 +359,7 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
      */
     public void setCanGoNext(boolean canGoNext) throws DBusException {
         this.playerValues.put("CanGoNext", new Variant<>(canGoNext));
-        update("PlaybackStatus", new Variant<>(canGoNext), MPRISObjectPaths.PLAYER);
+        update("CanGoNext", new Variant<>(canGoNext), MPRISObjectPaths.PLAYER);
     }
 
     /**
@@ -440,14 +405,28 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
     }
 
     /**
+     * Whether the client can control the playback position using Seek and SetPosition. This may be different for different tracks.
+     * If CanControl is false, this property should also be false.
+     * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html#Property:CanSeek">freedesktop.org</a>
+     */
+    public void setCanSeek(boolean canSeek) throws DBusException {
+        this.playerValues.put("CanSeek", new Variant<>(canSeek));
+        update("CanSeek", new Variant<>(canSeek), MPRISObjectPaths.PLAYER);
+    }
+
+    /**
      * Indicates that the track position has changed in a way that is inconsistant with the current playing state.
      * When this signal is not received, clients should assume that:
      *  - When playing, the position progresses according to the rate property.
      *  - When paused, it remains constant.
      * This signal does not need to be emitted when playback starts or when the track changes, unless the track is starting at an unexpected position. An expected position would be the last known one when going from Paused to Playing, and 0 when going from Stopped to Playing.
+     * <br>
+     * Also updates the Position property.
      */
-    public void emitSeeked(int positionInMicroseconds) throws DBusException {
+    public void emitSeeked(long positionInMicroseconds) throws DBusException {
+        setPosition(positionInMicroseconds);
         connection.sendMessage(new Seeked(
+                getObjectPath(),
                 positionInMicroseconds
         ));
     }
@@ -498,7 +477,7 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
     public void PlayPause() {
         // If CanPause is false, attempting to call this method should have no effect and raise an error.
         if(!((Variant<Boolean>) playerValues.get("CanPause")).getValue())
-            return;
+            throw new NotSupported("PlayPause is not supported");
         ((Runnable) playerValues.get("OnPlayPause")).run();
     }
 
@@ -506,7 +485,7 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
     public void Stop() {
         // If CanControl is false, attempting to call this method should have no effect and raise an error.
         if(!((Variant<Boolean>) playerValues.get("CanControl")).getValue())
-            return;
+            throw new NotSupported("Stop is not supported");
         ((Runnable) playerValues.get("OnStop")).run();
     }
 
@@ -530,25 +509,34 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
     public void SetPosition(DBusPath Track_Id, long x) throws DBusException {
         // If the CanSeek property is false, this has no effect.
         if(!((Variant<Boolean>) playerValues.get("CanSeek")).getValue())
-            throw new NotSupported("SetPosition is not supported");
+            return;
+
+        // Ignore stale requests and positions outside of the current track
+        Map<String, Variant<?>> metadata = (Map<String, Variant<?>>) ((Variant<?>) playerValues.get("Metadata")).getValue();
+        Variant<?> trackId = metadata.get("mpris:trackid");
+        if(trackId != null && !trackId.getValue().toString().equals(Track_Id.toString()))
+            return;
+        Variant<?> length = metadata.get("mpris:length");
+        if(x < 0 || (length != null && x > ((Number) length.getValue()).longValue()))
+            return;
 
         ((TypeRunnable<Position>) playerValues.get("OnSetPosition")).run(new Position(
                 Track_Id,
                 x
         ));
-        emitSeeked((int) x);
+        emitSeeked(x);
     }
 
     @Override
     public void OpenUri(String Uri) throws DBusException {
-        try {
-            // If the uri scheme of the uri to open is not supported, this method does nothing and may raise an error.
-            if (!((Variant<List<String>>) mediaPlayerValues.get("SupportedUriSchemes")).getValue().contains(Uri.split(":")[0]))
-                throw new DBusException("Unsupported uri scheme: " + Uri.split(":")[0]);
-            ((TypeRunnable<String>) playerValues.get("OnOpenURI")).run(Uri);
-        }catch (ArrayIndexOutOfBoundsException exception) {
-            throw new DBusException("Not a valid uri scheme: " + Uri);
-        }
+        int separator = Uri.indexOf(':');
+        if(separator < 1)
+            throw new NotSupported("Not a valid uri: " + Uri);
+        String scheme = Uri.substring(0, separator);
+        // If the uri scheme of the uri to open is not supported, this method does nothing and may raise an error.
+        if (!((Variant<List<String>>) mediaPlayerValues.get("SupportedUriSchemes")).getValue().contains(scheme))
+            throw new NotSupported("Unsupported uri scheme: " + scheme);
+        ((TypeRunnable<String>) playerValues.get("OnOpenURI")).run(Uri);
     }
 
     @Override
@@ -558,147 +546,113 @@ public class MPRIS implements MediaPlayer2, Player, DBusProperties {
 
     @Override
     public Variant<?> Get(String interface_name, String property_name) throws DBusException {
-        switch (interface_name) {
-            case "org.mpris.MediaPlayer2": {
-                for(Map.Entry<String, Object> entry : mediaPlayerValues.entrySet()) {
-                    if(entry.getKey().equals(property_name)) return (Variant<?>) entry.getValue();
-                }
-                break;
-            }
-            case "org.mpris.MediaPlayer2.Player": {
-                for(Map.Entry<String, Object> entry : playerValues.entrySet()) {
-                    if(entry.getKey().equals(property_name)) return (Variant<?>) entry.getValue();
-                }
-                break;
-            }
-            default:
-                throw new UnknownInterface(interface_name);
-        }
-        throw new UnknownProperty(property_name);
+        Variant<?> value = GetAll(interface_name).get(property_name);
+        if(value == null) throw new UnknownProperty(property_name);
+        return value;
     }
 
     @Override
     public Map<String, Variant<?>> GetAll(String interface_name) throws DBusException {
-        Map<String, Variant<?>> result = new HashMap<>();
+        Map<String, Object> values;
         switch (interface_name) {
-            case "org.mpris.MediaPlayer2": {
-                for(Map.Entry<String, Object> entry : mediaPlayerValues.entrySet()) {
-                    if(entry.getValue() instanceof Variant) {
-                        result.put(entry.getKey(), (Variant<?>) entry.getValue());
-                    }
-                }
+            case "org.mpris.MediaPlayer2":
+                values = mediaPlayerValues;
                 break;
-            }
-            case "org.mpris.MediaPlayer2.Player": {
-                for(Map.Entry<String, Object> entry : playerValues.entrySet()) {
-                    if(entry.getValue() instanceof Variant) {
-                        result.put(entry.getKey(), (Variant<?>) entry.getValue());
-                    }
-                }
+            case "org.mpris.MediaPlayer2.Player":
+                values = playerValues;
                 break;
-            }
+            case "org.mpris.MediaPlayer2.TrackList":
+                if(trackList == null) throw new UnknownInterface(interface_name);
+                return trackList.GetAll(interface_name);
+            case "org.mpris.MediaPlayer2.Playlists":
+                if(playlists == null) throw new UnknownInterface(interface_name);
+                return playlists.GetAll(interface_name);
             default:
                 throw new UnknownInterface(interface_name);
+        }
+        // The maps also contain the callbacks, only the Variants are properties
+        Map<String, Variant<?>> result = new HashMap<>();
+        for(Map.Entry<String, Object> entry : values.entrySet()) {
+            if(entry.getValue() instanceof Variant) {
+                result.put(entry.getKey(), (Variant<?>) entry.getValue());
+            }
         }
         return result;
     }
 
     @Override
     public void Set(String interface_name, String property_name, Variant<?> value) throws DBusException {
-        switch (interface_name) {
-            case "org.mpris.MediaPlayer2": {
-                if (!playerValues.containsKey(property_name))
-                    throw new DBusException("Property " + property_name + " not found");
+        Variant<?> current = Get(interface_name, property_name);
+        boolean isMediaPlayer = interface_name.equals("org.mpris.MediaPlayer2");
+        boolean isPlayer = interface_name.equals("org.mpris.MediaPlayer2.Player");
 
-                if(!Objects.equals(((Variant<?>) mediaPlayerValues.get(property_name)).getSig(), value.getSig()))
-                    throw new DBusException("Variant has an invalid type: " + value.getSig());
+        // If CanControl is false, all properties of the Player interface are read-only
+        if(isPlayer && blockWriting) throw new PropertyReadOnly("CanControl blocked writing to all properties");
 
-                if (!mediaPlayerReadWriteValues.contains(property_name))
-                    throw new PropertyReadOnly(property_name + " is read-only");
+        if(!(isMediaPlayer && mediaPlayerReadWriteValues.contains(property_name))
+                && !(isPlayer && playerReadWriteValues.contains(property_name)))
+            throw new PropertyReadOnly(property_name + " is read-only");
 
-                if (!((Variant<Boolean>) this.playerValues.get("CanSetFullscreen")).getValue())
-                    throw new NotSupported("Loop status is not supported");
+        if(!Objects.equals(current.getSig(), value.getSig()))
+            throw new NotSupported("Variant has an invalid type: " + value.getSig());
 
-                // Fullscreen is the only read/write property
-                setFullscreen((Boolean) value.getValue());
+        switch (property_name) {
+            case "Fullscreen":
+                if (!((Variant<Boolean>) mediaPlayerValues.get("CanSetFullscreen")).getValue())
+                    throw new NotSupported("Setting Fullscreen is not supported");
 
+                boolean fullscreen = (Boolean) value.getValue();
+                setFullscreen(fullscreen);
                 if(mediaPlayerValues.containsKey("OnFullscreen")) {
-                    ((TypeRunnable<Boolean>) mediaPlayerValues.get("OnFullscreen")).run((Boolean) value.getValue());
+                    ((TypeRunnable<Boolean>) mediaPlayerValues.get("OnFullscreen")).run(fullscreen);
                 }
                 break;
-            }
-            case "org.mpris.MediaPlayer2.Player": {
-                // If CanControl is false, all properties are read-only
-                if(blockWriting) throw new PropertyReadOnly("CanControl blocked writing to all properties");
+            case "LoopStatus":
+                LoopStatus loopStatus = null;
+                for(LoopStatus status : LoopStatus.values()) {
+                    if(status.GetAsString().equals(value.getValue())) loopStatus = status;
+                }
+                if(loopStatus == null) throw new NotSupported("Unknown LoopStatus: " + value.getValue());
 
-                if(!playerValues.containsKey(property_name))
-                    throw new DBusException("Property " + property_name + " not found");
-
-                if (!playerReadWriteValues.contains(property_name))
-                    throw new PropertyReadOnly(property_name + " is read-only");
-
-                if(!Objects.equals(((Variant<?>) playerValues.get(property_name)).getSig(), value.getSig()))
-                    throw new DBusException("Variant has an invalid type: " + value.getSig());
-
-                switch (property_name) {
-                    case "LoopStatus":
-                        if (!((Variant<Boolean>) this.playerValues.get("CanControl")).getValue())
-                            throw new NotSupported("Loop status is not supported");
-
-                        setLoopStatus(LoopStatus.valueOf((String) value.getValue()));
-                        if(playerValues.containsKey("OnLoopStatus")) {
-                            ((TypeRunnable<LoopStatus>) playerValues.get("OnLoopStatus")).run(LoopStatus.valueOf((String) value.getValue()));
-                        }
-                        break;
-                    case "Rate":
-                        double rate = (Double) value.getValue();
-
-                        // The value must fall in the range described by MinimumRate and MaximumRate, and must not be 0.0
-                        if(rate == 0.0) {
-                            // A value of 0.0 should not be set by the client. If it is, the media player should act as though Pause was called.
-                            ((Runnable) this.playerValues.get("OnPause")).run();
-                            break;
-                        }
-                        if(rate < ((Variant<Double>) this.playerValues.get("MinimumRate")).getValue()
-                                || rate > ((Variant<Double>) this.playerValues.get("MaximumRate")).getValue())
-                            break;
-
-                        setRate(rate);
-                        if(playerValues.containsKey("OnRate")) {
-                            ((TypeRunnable<Double>) playerValues.get("OnRate")).run((Double) value.getValue());
-                        }
-                        break;
-                    case "Shuffle":
-                        // If CanControl is false, attempting to set this property should have no effect and raise an error.
-                        if(!((Variant<Boolean>) this.playerValues.get("CanControl")).getValue())
-                            throw new DBusException("Player doesn't support controlling playback");
-
-                        setShuffle((Boolean) value.getValue());
-                        if(playerValues.containsKey("OnShuffle")) {
-                            ((TypeRunnable<Boolean>) playerValues.get("OnShuffle")).run((Boolean) value.getValue());
-                        }
-                        break;
-                    case "Volume":
-                        double volume = (Double) value.getValue();
-
-                        // When setting, if a negative value is passed, the volume should be set to 0.0.
-                        if(volume < 0.0) volume = 0.0;
-
-                        // If CanControl is false, attempting to set this property should have no effect and raise an error.
-                        if(!((Variant<Boolean>) this.playerValues.get("CanControl")).getValue())
-                            throw new DBusException("Player doesn't support controlling playback");
-
-                        setVolume(volume);
-                        if(playerValues.containsKey("OnVolume")) {
-                            ((TypeRunnable<Double>) playerValues.get("OnVolume")).run((Double) value.getValue());
-                        }
+                setLoopStatus(loopStatus);
+                if(playerValues.containsKey("OnLoopStatus")) {
+                    ((TypeRunnable<LoopStatus>) playerValues.get("OnLoopStatus")).run(loopStatus);
                 }
                 break;
-            }
-            default:
-                throw new UnknownInterface(interface_name);
+            case "Rate":
+                double rate = (Double) value.getValue();
+
+                // A value of 0.0 should not be set by the client. If it is, the media player should act as though Pause was called.
+                if(rate == 0.0) {
+                    Pause();
+                    break;
+                }
+                // The value must fall in the range described by MinimumRate and MaximumRate
+                if(rate < ((Variant<Double>) playerValues.get("MinimumRate")).getValue()
+                        || rate > ((Variant<Double>) playerValues.get("MaximumRate")).getValue())
+                    break;
+
+                setRate(rate);
+                if(playerValues.containsKey("OnRate")) {
+                    ((TypeRunnable<Double>) playerValues.get("OnRate")).run(rate);
+                }
+                break;
+            case "Shuffle":
+                boolean shuffle = (Boolean) value.getValue();
+                setShuffle(shuffle);
+                if(playerValues.containsKey("OnShuffle")) {
+                    ((TypeRunnable<Boolean>) playerValues.get("OnShuffle")).run(shuffle);
+                }
+                break;
+            case "Volume":
+                // When setting, if a negative value is passed, the volume should be set to 0.0.
+                double volume = Math.max(0.0, (Double) value.getValue());
+                setVolume(volume);
+                if(playerValues.containsKey("OnVolume")) {
+                    ((TypeRunnable<Double>) playerValues.get("OnVolume")).run(volume);
+                }
+                break;
         }
-        throw new UnknownProperty(property_name);
     }
 
     private void update(String propName, Variant<?> value, MPRISObjectPaths objectPaths) throws DBusException {

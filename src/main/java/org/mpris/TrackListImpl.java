@@ -75,11 +75,11 @@ public class TrackListImpl implements DBusProperties, TrackList {
 
         /**
          * Gets all the metadata available for a set of tracks.
-         * Each set of metadata must have a "mpris:trackid" entry at the very least, which contains a string that uniquely identifies this track within the scope of the tracklist.
+         * Each set of metadata must have a "mpris:trackid" entry at the very least, which contains a D-Bus path that uniquely identifies this track within the scope of the tracklist.
          * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Track_List_Interface.html#Method:GetTracksMetadata">freedesktop.org</a>
          */
         public TrackListBuilder setOnGetTracksMetadata(ReturnableTypeRunnable<List<Metadata>, List<DBusPath>> OnGetTracksMetadata) {
-            values.put("OnGetTracksMetadata", new Variant<>(OnGetTracksMetadata));
+            values.put("OnGetTracksMetadata", OnGetTracksMetadata);
             return this;
         }
 
@@ -90,7 +90,7 @@ public class TrackListImpl implements DBusProperties, TrackList {
          * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Track_List_Interface.html#Method:AddTrack">freedesktop.org</a>
          */
         public TrackListBuilder setOnAddTracks(TypeRunnable<AddTrack> OnAddTracks) {
-            values.put("OnAddTracks", new Variant<>(OnAddTracks));
+            values.put("OnAddTrack", OnAddTracks);
             return this;
         }
 
@@ -102,7 +102,7 @@ public class TrackListImpl implements DBusProperties, TrackList {
          * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Track_List_Interface.html#Method:RemoveTrack">freedesktop.org</a>
          */
         public TrackListBuilder setOnRemoveTrack(TypeRunnable<DBusPath> OnRemoveTrack) {
-            values.put("OnRemoveTrack", new Variant<>(OnRemoveTrack));
+            values.put("OnRemoveTrack", OnRemoveTrack);
             return this;
         }
 
@@ -113,7 +113,7 @@ public class TrackListImpl implements DBusProperties, TrackList {
          * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Track_List_Interface.html#Method:GoTo">freedesktop.org</a>
          */
         public TrackListBuilder setOnGoTo(TypeRunnable<DBusPath> OnGoTo) {
-            values.put("OnGoTo", new Variant<>(OnGoTo));
+            values.put("OnGoTo", OnGoTo);
             return this;
         }
 
@@ -170,7 +170,8 @@ public class TrackListImpl implements DBusProperties, TrackList {
      */
     public void setTracks(List<DBusPath> tracks) throws DBusException {
         values.put("Tracks", new Variant<>(tracks, "ao"));
-        update("Tracks", null);
+        // Tracks changes are announced without the new value
+        sendPropertiesChanged(Collections.<String, Variant<?>>emptyMap(), Collections.singletonList("Tracks"));
     }
 
     /**
@@ -180,6 +181,38 @@ public class TrackListImpl implements DBusProperties, TrackList {
     public void setCanEditTracks(boolean canEditTracks) throws DBusException {
         values.put("CanEditTracks", new Variant<>(canEditTracks));
         update("CanEditTracks", new Variant<>(canEditTracks));
+    }
+
+    /**
+     * Indicates that the entire tracklist has been replaced.
+     * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Track_List_Interface.html#Signal:TrackListReplaced">freedesktop.org</a>
+     */
+    public void emitTrackListReplaced(List<DBusPath> tracks, DBusPath currentTrack) throws DBusException {
+        connection.sendMessage(new TrackListReplaced(getObjectPath(), tracks, currentTrack));
+    }
+
+    /**
+     * Indicates that a track has been added to the track list.
+     * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Track_List_Interface.html#Signal:TrackAdded">freedesktop.org</a>
+     */
+    public void emitTrackAdded(Metadata metadata, DBusPath afterTrack) throws DBusException {
+        connection.sendMessage(new TrackAdded(getObjectPath(), metadata.getInternalMap(), afterTrack));
+    }
+
+    /**
+     * Indicates that a track has been removed from the track list.
+     * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Track_List_Interface.html#Signal:TrackRemoved">freedesktop.org</a>
+     */
+    public void emitTrackRemoved(DBusPath trackId) throws DBusException {
+        connection.sendMessage(new TrackRemoved(getObjectPath(), trackId));
+    }
+
+    /**
+     * Indicates that the metadata of a track in the tracklist has changed.
+     * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Track_List_Interface.html#Signal:TrackMetadataChanged">freedesktop.org</a>
+     */
+    public void emitTrackMetadataChanged(DBusPath trackId, Metadata metadata) throws DBusException {
+        connection.sendMessage(new TrackMetadataChanged(getObjectPath(), trackId, metadata.getInternalMap()));
     }
 
     protected void setConnection(DBusConnection connection) {
@@ -219,7 +252,7 @@ public class TrackListImpl implements DBusProperties, TrackList {
 
     @Override
     public String getObjectPath() {
-        return "";
+        return "/org/mpris/MediaPlayer2";
     }
 
     @Override
@@ -253,12 +286,15 @@ public class TrackListImpl implements DBusProperties, TrackList {
     private void update(String propName, Variant<?> value) throws DBusException {
         Map<String, Variant<?>> changedProps = new HashMap<>();
         changedProps.put(propName, value);
-        org.freedesktop.dbus.interfaces.Properties.PropertiesChanged changed = new Properties.PropertiesChanged(
+        sendPropertiesChanged(changedProps, Collections.<String>emptyList());
+    }
+
+    private void sendPropertiesChanged(Map<String, Variant<?>> changed, List<String> invalidated) throws DBusException {
+        connection.sendMessage(new Properties.PropertiesChanged(
                 getObjectPath(),
                 MPRISObjectPaths.TRACKLIST.getPath(),
-                changedProps,
-                Collections.emptyList()
-        );
-        connection.sendMessage(changed);
+                changed,
+                invalidated
+        ));
     }
 }

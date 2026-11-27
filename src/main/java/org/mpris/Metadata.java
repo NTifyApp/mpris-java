@@ -14,7 +14,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- @see <a href="https://www.freedesktop.org/wiki/Specifications/mpris-spec/metadata/">MPRIS v2 metadata guidelines</a>
+ * Metadata of a track, created using {@link Builder}
+ *
+ * @see <a href="https://www.freedesktop.org/wiki/Specifications/mpris-spec/metadata/">MPRIS v2 metadata guidelines</a>
  */
 public class Metadata {
     private Map<String, Variant<?>> internalMap;
@@ -27,11 +29,18 @@ public class Metadata {
         return internalMap;
     }
 
+    /**
+     * Builds {@link Metadata}. Setting mpris:trackid is mandatory.
+     */
     public static class Builder {
         private final Map<String, Variant<?>> internalMap = new HashMap<>();
 
         /**
-         * @param trackID D-Bus path: A unique identity for this track within the context of an MPRIS object (eg: tracklist).
+         * Sets mpris:trackid<br>
+         * A unique identity for this track within the context of an MPRIS object (eg: tracklist).
+         *
+         * @param trackID The value of mpris:trackid
+         * @return This builder
          */
         public Builder setTrackID(DBusPath trackID) {
             internalMap.put("mpris:trackid", new Variant<>(trackID, "o"));
@@ -39,16 +48,23 @@ public class Metadata {
         }
 
         /**
-         * @param duration 64-bit integer: The duration of the track in microseconds.
+         * Sets mpris:length<br>
+         * The duration of the track in microseconds.
+         *
+         * @param duration The value of mpris:length
+         * @return This builder
          */
-        public Builder setLength(int duration) {
+        public Builder setLength(long duration) {
             internalMap.put("mpris:length", new Variant<>(duration, "x"));
             return this;
         }
 
         /**
-         * @param artURL URI: The location of an image representing the track or album.
-         *               Clients should not assume this will continue to exist when the media player stops giving out the URL.
+         * Sets mpris:artUrl<br>
+         * The location of an image representing the track or album. Clients should not assume this will continue to exist when the media player stops giving out the URL.
+         *
+         * @param artURL The value of mpris:artUrl
+         * @return This builder
          */
         public Builder setArtURL(URI artURL) {
             internalMap.put("mpris:artUrl", new Variant<>(artURL.toString(), "s"));
@@ -56,7 +72,11 @@ public class Metadata {
         }
 
         /**
-         * @param albumName String: The album name.
+         * Sets xesam:album<br>
+         * The album name.
+         *
+         * @param albumName The value of xesam:album
+         * @return This builder
          */
         public Builder setAlbumName(String albumName) {
             internalMap.put("xesam:album", new Variant<>(albumName, "s"));
@@ -64,7 +84,11 @@ public class Metadata {
         }
 
         /**
-         * @param albumArtists List of Strings: The album artist(s).
+         * Sets xesam:albumArtist<br>
+         * The album artist(s).
+         *
+         * @param albumArtists The value of xesam:albumArtist
+         * @return This builder
          */
         public Builder setAlbumArtists(List<String> albumArtists) {
             internalMap.put("xesam:albumArtist", new Variant<>(albumArtists, "as"));
@@ -72,7 +96,11 @@ public class Metadata {
         }
 
         /**
-         * @param artists List of Strings: The track artist(s).
+         * Sets xesam:artist<br>
+         * The track artist(s).
+         *
+         * @param artists The value of xesam:artist
+         * @return This builder
          */
         public Builder setArtists(List<String> artists) {
             internalMap.put("xesam:artist", new Variant<>(artists, "as"));
@@ -80,7 +108,11 @@ public class Metadata {
         }
 
         /**
-         * @param text String: The track lyrics.
+         * Sets xesam:asText<br>
+         * The track lyrics.
+         *
+         * @param text The value of xesam:asText
+         * @return This builder
          */
         public Builder setAsText(String text) {
             internalMap.put("xesam:asText", new Variant<>(text, "s"));
@@ -88,26 +120,38 @@ public class Metadata {
         }
 
         /**
-         * @param bpm Integer: The speed of the music, in beats per minute.
+         * Sets xesam:audioBPM<br>
+         * The speed of the music, in beats per minute.
+         *
+         * @param bpm The value of xesam:audioBPM
+         * @return This builder
          */
         public Builder setAudioBPM(int bpm) {
-            internalMap.put("xesam:audioBPM", new Variant<>(bpm, "x"));
+            internalMap.put("xesam:audioBPM", new Variant<>(bpm, "i"));
             return this;
         }
 
         /**
-         * @param autoRating Float: An automatically-generated rating, based on things such as how often it has been played. This should be in the range 0.0 to 1.0.
+         * Sets xesam:autoRating<br>
+         * An automatically-generated rating, based on things such as how often it has been played. This should be in the range 0.0 to 1.0.
+         *
+         * @param autoRating The value of xesam:autoRating
+         * @return This builder
          */
         public Builder setAutoRating(double autoRating) throws IllegalArgumentException {
             if (autoRating < 0.0 || autoRating > 1.0) {
-                throw new IllegalArgumentException("autoRating must be between 0.0f and 1.0f");
+                throw new IllegalArgumentException("autoRating must be between 0.0 and 1.0");
             }
             internalMap.put("xesam:autoRating", new Variant<>(autoRating, "d"));
             return this;
         }
 
         /**
-         * @param comments List of Strings: A (list of) freeform comment(s).
+         * Sets xesam:comment<br>
+         * A (list of) freeform comment(s).
+         *
+         * @param comments The value of xesam:comment
+         * @return This builder
          */
         public Builder setComments(List<String> comments) {
             internalMap.put("xesam:comment", new Variant<>(comments, "as"));
@@ -115,7 +159,11 @@ public class Metadata {
         }
 
         /**
-         * @param composers List of Strings: The composer(s) of the track.
+         * Sets xesam:composer<br>
+         * The composer(s) of the track.
+         *
+         * @param composers The value of xesam:composer
+         * @return This builder
          */
         public Builder setComposers(List<String> composers) {
             internalMap.put("xesam:composer", new Variant<>(composers, "as"));
@@ -123,8 +171,12 @@ public class Metadata {
         }
 
         /**
-         * @param date Date/Time: When the track was created. Usually only the year component will be useful.
-         * @param offset The offset of utc (e.g. Germany: (Winter)+01:00 / (Summer)+02:00)
+         * Sets xesam:contentCreated<br>
+         * When the track was created. Usually only the year component will be useful.
+         *
+         * @param date The value of xesam:contentCreated
+         * @param offset The time zone offset of the date
+         * @return This builder
          */
         public Builder setContentCreated(Date date, ZoneOffset offset) {
             Instant instant = date.toInstant();
@@ -135,16 +187,24 @@ public class Metadata {
         }
 
         /**
-         * @param discNumber Integer: The disc number on the album that this track is from.
+         * Sets xesam:discNumber<br>
+         * The disc number on the album that this track is from.
+         *
+         * @param discNumber The value of xesam:discNumber
+         * @return This builder
          */
         public Builder setDiscNumber(int discNumber) {
-            internalMap.put("xesam:discNumber", new Variant<>(discNumber, "x"));
+            internalMap.put("xesam:discNumber", new Variant<>(discNumber, "i"));
             return this;
         }
 
         /**
-         * @param date Date/Time: When the track was first played.
-         * @param offset The offset of utc (e.g. Germany: (Winter)+01:00 / (Summer)+02:00)
+         * Sets xesam:firstUsed<br>
+         * When the track was first played.
+         *
+         * @param date The value of xesam:firstUsed
+         * @param offset The time zone offset of the date
+         * @return This builder
          */
         public Builder setFirstUsed(Date date, ZoneOffset offset) {
             Instant instant = date.toInstant();
@@ -155,7 +215,11 @@ public class Metadata {
         }
 
         /**
-         * @param genres List of Strings: The genre(s) of the track.
+         * Sets xesam:genre<br>
+         * The genre(s) of the track.
+         *
+         * @param genres The value of xesam:genre
+         * @return This builder
          */
         public Builder setGenres(List<String> genres) {
             internalMap.put("xesam:genre", new Variant<>(genres, "as"));
@@ -163,8 +227,12 @@ public class Metadata {
         }
 
         /**
-         * @param date Date/Time: When the track was last played.
-         * @param offset The offset of utc (e.g. Germany: (Winter)+01:00 / (Summer)+02:00)
+         * Sets xesam:lastUsed<br>
+         * When the track was last played.
+         *
+         * @param date The value of xesam:lastUsed
+         * @param offset The time zone offset of the date
+         * @return This builder
          */
         public Builder setLastUsed(Date date, ZoneOffset offset) {
             Instant instant = date.toInstant();
@@ -175,7 +243,11 @@ public class Metadata {
         }
 
         /**
-         * @param lyricists List of Strings: The lyricist(s) of the track.
+         * Sets xesam:lyricist<br>
+         * The lyricist(s) of the track.
+         *
+         * @param lyricists The value of xesam:lyricist
+         * @return This builder
          */
         public Builder setLyricists(List<String> lyricists) {
             internalMap.put("xesam:lyricist", new Variant<>(lyricists, "as"));
@@ -183,7 +255,11 @@ public class Metadata {
         }
 
         /**
-         * @param title String: The track title.
+         * Sets xesam:title<br>
+         * The track title.
+         *
+         * @param title The value of xesam:title
+         * @return This builder
          */
         public Builder setTitle(String title) {
             internalMap.put("xesam:title", new Variant<>(title, "s"));
@@ -191,15 +267,23 @@ public class Metadata {
         }
 
         /**
-         * @param trackNumber Integer: The track number on the album disc.
+         * Sets xesam:trackNumber<br>
+         * The track number on the album disc.
+         *
+         * @param trackNumber The value of xesam:trackNumber
+         * @return This builder
          */
         public Builder setTrackNumber(int trackNumber) {
-            internalMap.put("xesam:trackNumber", new Variant<>(trackNumber, "x"));
+            internalMap.put("xesam:trackNumber", new Variant<>(trackNumber, "i"));
             return this;
         }
 
         /**
-         * @param url URI: The location of the media file.
+         * Sets xesam:url<br>
+         * The location of the media file.
+         *
+         * @param url The value of xesam:url
+         * @return This builder
          */
         public Builder setURL(URI url) {
             internalMap.put("xesam:url", new Variant<>(url.toString(), "s"));
@@ -207,24 +291,36 @@ public class Metadata {
         }
 
         /**
-         * @param useCount Integer: The number of times the track has been played.
+         * Sets xesam:useCount<br>
+         * The number of times the track has been played.
+         *
+         * @param useCount The value of xesam:useCount
+         * @return This builder
          */
         public Builder setUseCount(int useCount) {
-            internalMap.put("xesam:useCount", new Variant<>(useCount, "x"));
+            internalMap.put("xesam:useCount", new Variant<>(useCount, "i"));
             return this;
         }
 
         /**
-         * @param userRating Float: A user-specified rating. This should be in the range 0.0 to 1.0.
+         * Sets xesam:userRating<br>
+         * A user-specified rating. This should be in the range 0.0 to 1.0.
+         *
+         * @param userRating The value of xesam:userRating
+         * @return This builder
          */
         public Builder setUserRating(double userRating) throws IllegalArgumentException {
             if(userRating < 0.0 || userRating > 1.0) {
-                throw new IllegalArgumentException("userRating must be between 0.0f and 1.0f");
+                throw new IllegalArgumentException("userRating must be between 0.0 and 1.0");
             }
             internalMap.put("xesam:userRating", new Variant<>(userRating, "d"));
             return this;
         }
 
+        /**
+         * @return The built metadata
+         * @throws IllegalArgumentException If mpris:trackid was not set
+         */
         public Metadata build() throws IllegalArgumentException {
             if(!internalMap.containsKey("mpris:trackid")) {
                 throw new IllegalArgumentException("mpris:trackid not set");

@@ -7,6 +7,9 @@ import org.freedesktop.dbus.types.Variant;
 
 import java.util.Map;
 
+/**
+ * The org.freedesktop.DBus.Properties interface
+ */
 @DBusInterfaceName("org.freedesktop.DBus.Properties")
 public interface DBusProperties extends DBusInterface {
     Variant<?> Get(String interface_name, String property_name) throws DBusException;

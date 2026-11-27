@@ -1,5 +1,6 @@
 package org.mpris.mpris;
 
+import org.freedesktop.dbus.TypeRef;
 import org.freedesktop.dbus.annotations.DBusInterfaceName;
 import org.freedesktop.dbus.annotations.DBusProperty;
 import org.freedesktop.dbus.interfaces.DBusInterface;
@@ -7,6 +8,8 @@ import org.freedesktop.dbus.interfaces.DBusInterface;
 import java.util.List;
 
 /**
+ * Basic information and control of the media player
+ *
  * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Media_Player.html">Interface MediaPlayer2</a>
  */
 
@@ -18,8 +21,8 @@ import java.util.List;
 @DBusProperty(name = "HasTrackList", type = Boolean.class, access = DBusProperty.Access.READ)
 @DBusProperty(name = "Identity", type = String.class, access = DBusProperty.Access.READ)
 @DBusProperty(name = "DesktopEntry", type = String.class, access = DBusProperty.Access.READ)
-@DBusProperty(name = "SupportedUriSchemes", type = List.class, access = DBusProperty.Access.READ)
-@DBusProperty(name = "SupportedMimeTypes", type = List.class, access = DBusProperty.Access.READ)
+@DBusProperty(name = "SupportedUriSchemes", type = MediaPlayer2.StringListType.class, access = DBusProperty.Access.READ)
+@DBusProperty(name = "SupportedMimeTypes", type = MediaPlayer2.StringListType.class, access = DBusProperty.Access.READ)
 public interface MediaPlayer2 extends DBusInterface {
 
     /**
@@ -27,6 +30,10 @@ public interface MediaPlayer2 extends DBusInterface {
      * The media player may be unable to control how its user interface is displayed, or it may not have a
      * graphical user interface at all. In this case, the CanRaise property is false and this method does nothing.
      */
+    /** D-Bus type as, used for introspection */
+    interface StringListType extends TypeRef<List<String>> {
+    }
+
     void Raise();
 
     /**

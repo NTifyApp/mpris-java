@@ -2,22 +2,17 @@ package org.mpris;
 
 import org.freedesktop.dbus.DBusPath;
 
+/**
+ * Argument of the SetPosition method
+ */
 public class Position {
     private DBusPath path;
     private Long position;
 
     /**
-     * @param path
-     *
-    The currently playing track's identifier.
-    <br>
-    If this does not match the id of the currently-playing track, the call is ignored as "stale".
-    <br>
-    /org/mpris/MediaPlayer2/TrackList/NoTrack is not a valid value for this argument.
-     * @param position
-    Track position in microseconds.
-    <br>
-    This must be between 0 and <track_length>.
+     * @param path The currently playing track's identifier.
+     *             /org/mpris/MediaPlayer2/TrackList/NoTrack is not a valid value for this argument.
+     * @param position Track position in microseconds, between 0 and the track length.
      */
     public Position(DBusPath path, Long position) {
         this.path = path;
@@ -25,7 +20,7 @@ public class Position {
     }
 
     /**
-     * @return The currently playing track's identifier.
+     * @return The identifier of the track whose position should be set.
      */
     public DBusPath getPath() {
         return path;

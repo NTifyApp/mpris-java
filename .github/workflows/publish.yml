@@ -1,0 +1,61 @@
+name: Publish to Maven Central
+
+on:
+  push:
+    branches: [master]
+    # Only changes that affect the published binary
+    paths:
+      - 'src/main/**'
+      - 'pom.xml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          server-id: central
+          server-username-env-var: CENTRAL_USERNAME
+          server-password-env-var: CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+
+      # Releases on Maven Central are immutable, so only unpublished versions are deployed
+      - name: Check whether the version is already published
+        id: version
+        run: |
+          evaluate() { mvn -B -q help:evaluate -Dexpression="$1" -DforceStdout; }
+          group=$(evaluate project.groupId)
+          artifact=$(evaluate project.artifactId)
+          version=$(evaluate project.version)
+          url="https://repo1.maven.org/maven2/${group//.//}/$artifact/$version/$artifact-$version.pom"
+          status=$(curl -sS -o /dev/null -w '%{http_code}' "$url")
+          case "$status" in
+            404) echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+            200) echo "::warning::$version is already on Maven Central. Bump the version in pom.xml to publish these changes." ;;
+            *) echo "::error::Unexpected HTTP status $status from $url"; exit 1 ;;
+          esac
+
+      - name: Build
+        if: steps.version.outputs.publish != 'true'
+        run: mvn -B verify
+
+      - name: Publish
+        if: steps.version.outputs.publish == 'true'
+        run: mvn -B -P release deploy
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}

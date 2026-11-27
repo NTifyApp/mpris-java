@@ -1,5 +1,6 @@
 package org.mpris.mpris;
 
+import org.freedesktop.dbus.TypeRef;
 import org.freedesktop.dbus.DBusPath;
 import org.freedesktop.dbus.annotations.DBusInterfaceName;
 import org.freedesktop.dbus.annotations.DBusProperty;
@@ -13,11 +14,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
+ * Access to the list of tracks of the media player
+ *
  * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Track_List_Interface.html">Interface MediaPlayer2.TrackList</a>
  */
 
 @DBusInterfaceName("org.mpris.MediaPlayer2.TrackList")
-@DBusProperty(name = "Tracks", type = List.class, access = Access.READ) //List<DBusPath>
+@DBusProperty(name = "Tracks", type = TrackList.PathListType.class, access = Access.READ)
 @DBusProperty(name = "CanEditTracks", type = Boolean.class, access = Access.READ)
 public interface TrackList extends DBusInterface {
     /**
@@ -28,6 +31,10 @@ public interface TrackList extends DBusInterface {
      * @return Metadata of the set of tracks given as input.
      * See the type documentation for more details.
      */
+    /** D-Bus type ao, used for introspection */
+    interface PathListType extends TypeRef<List<DBusPath>> {
+    }
+
     List<Map<String, Variant<?>>> GetTracksMetadata(List<DBusPath> TrackIds);
 
     /**

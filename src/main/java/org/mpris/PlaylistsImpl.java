@@ -2,10 +2,13 @@ package org.mpris;
 
 import org.freedesktop.dbus.DBusPath;
 import org.freedesktop.dbus.connections.impl.DBusConnection;
+import org.freedesktop.dbus.errors.NotSupported;
 import org.freedesktop.dbus.errors.PropertyReadOnly;
 import org.freedesktop.dbus.errors.UnknownInterface;
+import org.freedesktop.dbus.errors.UnknownProperty;
 import org.freedesktop.dbus.exceptions.DBusException;
 import org.freedesktop.dbus.interfaces.Properties;
+import org.freedesktop.dbus.types.UInt32;
 import org.freedesktop.dbus.types.Variant;
 import org.mpris.mpris.DBusProperties;
 import org.mpris.mpris.PlaylistOrdering;
@@ -24,8 +27,8 @@ public class PlaylistsImpl implements DBusProperties, Playlists {
 
     public static class PlaylistsBuilder {
         private final Map<String, Object> values = new HashMap<String, Object>() {{
-            put("PlaylistCount", new Variant<>(0, "u"));
-            put("Orderings", new Variant<>(new String[] {PlaylistOrdering.ModifiedDate.GetAsString()}, "as"));
+            put("PlaylistCount", new Variant<>(new UInt32(0), "u"));
+            put("Orderings", new Variant<>(Collections.singletonList(PlaylistOrdering.ModifiedDate.GetAsString()), "as"));
             put("ActivePlaylist", new Variant<>(new Maybe_Playlist(false, new Playlist(new DBusPath("/"), "", "")), "(b(oss))"));
             put("OnActivatePlaylist", new TypeRunnable<DBusPath>() {
                 @Override
@@ -47,7 +50,7 @@ public class PlaylistsImpl implements DBusProperties, Playlists {
          * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Playlists_Interface.html#Property:PlaylistCount">freedesktop.org</a>
          */
         public PlaylistsBuilder setPlaylistCount(int count) {
-            values.put("PlaylistCount", new Variant<>(count, "u"));
+            values.put("PlaylistCount", new Variant<>(new UInt32(count), "u"));
             return this;
         }
 
@@ -84,7 +87,7 @@ public class PlaylistsImpl implements DBusProperties, Playlists {
          * Starts playing the given playlist.
          * Note that this must be implemented. If the media player does not allow clients to change the playlist, it should not implement this interface at all.
          * It is up to the media player whether this completely replaces the current tracklist, or whether it is merely inserted into the tracklist and the first track starts. For example, if the media player is operating in a "jukebox" mode, it may just append the playlist to the list of upcoming tracks, and skip to the first track in the playlist.
-         * @see <a href="@see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Playlists_Interface.html#Property:ActivePlaylist">freedesktop.org</a>">freedesktop.org</a>
+         * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Playlists_Interface.html#Method:ActivatePlaylist">freedesktop.org</a>
          */
         public PlaylistsBuilder setOnActivatePlaylist(TypeRunnable<DBusPath> onActivatePlaylist) {
             values.put("OnActivatePlaylist", onActivatePlaylist);
@@ -117,7 +120,10 @@ public class PlaylistsImpl implements DBusProperties, Playlists {
         GetPlaylists parse(int Index, int MaxCount, String Order, boolean ReverseOrder) {
             this.index = Index;
             this.maxCount = MaxCount;
-            this.ordering = PlaylistOrdering.valueOf(Order);
+            for(PlaylistOrdering value : PlaylistOrdering.values()) {
+                if(value.GetAsString().equals(Order)) this.ordering = value;
+            }
+            if(this.ordering == null) throw new NotSupported("Unknown ordering: " + Order);
             this.reverseOrder = ReverseOrder;
             return this;
         }
@@ -148,8 +154,8 @@ public class PlaylistsImpl implements DBusProperties, Playlists {
      * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Playlists_Interface.html#Property:PlaylistCount">freedesktop.org</a>
      */
     public void setPlaylistCount(int count) throws DBusException {
-        values.put("PlaylistCount", new Variant<>(count, "u"));
-        update("PlaylistCount", new Variant<>(count, "u"));
+        values.put("PlaylistCount", new Variant<>(new UInt32(count), "u"));
+        update("PlaylistCount", new Variant<>(new UInt32(count), "u"));
     }
 
     /**
@@ -176,11 +182,16 @@ public class PlaylistsImpl implements DBusProperties, Playlists {
      */
     public void setActivePlaylist(Maybe_Playlist playlist) throws DBusException {
         values.put("ActivePlaylist", new Variant<>(playlist, "(b(oss))"));
-        update("ActivatePlaylists", new Variant<>(playlist, "(b(oss))"));
+        update("ActivePlaylist", new Variant<>(playlist, "(b(oss))"));
     }
 
-    public void emitPlaylistChanged(PlaylistSignal playlist) {
-        connection.sendMessage(playlist);
+    /**
+     * Indicates that either the Name or Icon attribute of a playlist has changed.
+     * Client implementations should be aware that this signal may not be implemented.
+     * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Playlists_Interface.html#Signal:PlaylistChanged">freedesktop.org</a>
+     */
+    public void emitPlaylistChanged(Playlist playlist) throws DBusException {
+        connection.sendMessage(new PlaylistChanged("/org/mpris/MediaPlayer2", playlist));
     }
 
     @Override
@@ -200,13 +211,11 @@ public class PlaylistsImpl implements DBusProperties, Playlists {
         if(!interface_name.equals("org.mpris.MediaPlayer2.Playlists")) throw new UnknownInterface(interface_name);
         switch (property_name) {
             case "PlaylistCount":
-                return (Variant<?>) values.get("PlaylistCount");
-            case "Ordering":
-                return (Variant<?>) values.get("Ordering");
-            case "ReverseOrder":
-                return (Variant<?>) values.get("ReverseOrder");
+            case "Orderings":
+            case "ActivePlaylist":
+                return (Variant<?>) values.get(property_name);
         }
-        throw new DBusException("Unknown property: " + property_name);
+        throw new UnknownProperty(property_name);
     }
 
     @Override
@@ -227,7 +236,7 @@ public class PlaylistsImpl implements DBusProperties, Playlists {
 
     @Override
     public String getObjectPath() {
-        return "";
+        return "/org/mpris/MediaPlayer2";
     }
 
     private void update(String propName, Variant<?> value) throws DBusException {

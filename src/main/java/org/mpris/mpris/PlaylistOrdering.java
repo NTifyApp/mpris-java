@@ -4,6 +4,7 @@ package org.mpris.mpris;
  * Specifies the ordering of returned playlists.
  */
 public enum PlaylistOrdering {
+    Alphabetical("Alphabetical"),
     CreationData("Created"),
     ModifiedDate("Modified"),
     LastPlayDate("Played"),

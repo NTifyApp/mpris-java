@@ -19,15 +19,15 @@ public class MPRISBuilder {
         put("Identity", new Variant<>(""));
         put("DesktopEntry", new Variant<>(""));
         put("SupportedUriSchemes", new Variant<>(Collections.emptyList(), "as"));
-        put("SupportedMimeTypes", new Variant<>(Collections.emptyMap(), "as"));
+        put("SupportedMimeTypes", new Variant<>(Collections.emptyList(), "as"));
 
         // Methods
-        put("onRaise", new Runnable() {
+        put("OnRaise", new Runnable() {
             @Override
             public void run() {
             }
         });
-        put("onQuit", new Runnable() {
+        put("OnQuit", new Runnable() {
             @Override
             public void run() {
             }
@@ -41,7 +41,7 @@ public class MPRISBuilder {
         put("Rate", new Variant<>(1.0));
         put("Shuffle", new Variant<>(false));
         put("Volume", new Variant<>(1.0));
-        put("Position", new Variant<>(0, "x"));
+        put("Position", new Variant<>(0L, "x"));
         put("MinimumRate", new Variant<>(1.0));
         put("MaximumRate", new Variant<>(1.0));
         put("CanGoNext", new Variant<>(false));
@@ -83,9 +83,9 @@ public class MPRISBuilder {
             public void run() {
             }
         });
-        put("OnSeek", new TypeRunnable<Integer>() {
+        put("OnSeek", new TypeRunnable<Long>() {
             @Override
-            public void run(Integer value) {
+            public void run(Long value) {
             }
         });
         put("OnSetPosition", new TypeRunnable<Position>() {
@@ -315,7 +315,7 @@ public class MPRISBuilder {
      * If the playback progresses in a way that is inconstistant with the Rate property, the Seeked signal is emited.
      * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html#Property:Position">freedesktop.org</a>
      */
-    public MPRISBuilder setPosition(int microseconds) {
+    public MPRISBuilder setPosition(long microseconds) {
         this.playerValues.put("Position", new Variant<>(microseconds, "x"));
         return this;
     }
@@ -404,7 +404,10 @@ public class MPRISBuilder {
     /**
      * Whether the client can control the playback position using Seek and SetPosition. This may be different for different tracks.
      * If CanControl is false, this property should also be false.
-     * @see <a href="https://specifications.freedesktop.org/mpris/latest/Player_Interface.html#Property:CanSeek">freedesktop.org</a>
+     <br>
+     <br>
+     * Not all media is seekable: it may not be possible to seek when playing some streamed media, for example.
+     * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html#Property:CanSeek">freedesktop.org</a>
      */
     public MPRISBuilder setCanSeek(boolean canSeek) {
         this.playerValues.put("CanSeek", new Variant<>(canSeek));
@@ -412,12 +415,9 @@ public class MPRISBuilder {
     }
 
     /**
-     * Whether the client can control the playback position using Seek and SetPosition. This may be different for different tracks.
-     * If CanControl is false, this property should also be false.
-     <br>
-     <br>
-     * Not all media is seekable: it may not be possible to seek when playing some streamed media, for example.
-     * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html#Property:CanSeek">freedesktop.org</a>
+     * Whether the media player may be controlled over this interface.
+     * If false, all properties of the Player interface are read-only and all other properties starting with "Can" are false.
+     * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html#Property:CanControl">freedesktop.org</a>
      */
     public MPRISBuilder setCanControl(boolean canControl) {
         this.playerValues.put("CanControl", new Variant<>(canControl));
@@ -488,7 +488,7 @@ public class MPRISBuilder {
      * Pauses playback.
      * If playback is already paused, resumes playback.
      * If playback is stopped, starts playback.
-     * If CanPause is false, attempting to call this method should have no effect and raise an error.
+     * If CanPause is false, attempting to call this method has no effect and raises an error.
      * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html#Method:PlayPause">freedesktop.org</a>
      */
     public MPRISBuilder setOnPlayPause(Runnable onPlayPause) {
@@ -500,7 +500,7 @@ public class MPRISBuilder {
      * Stops playback.
      * If playback is already stopped, this has no effect.
      * Calling Play after this should cause playback to start again from the beginning of the track.
-     * If CanControl is false, attempting to call this method should have no effect and raise an error.
+     * If CanControl is false, attempting to call this method has no effect and raises an error.
      * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html#Method:Stop">freedesktop.org</a>
      */
     public MPRISBuilder setOnStop(Runnable onStop) {
@@ -514,6 +514,7 @@ public class MPRISBuilder {
      * If paused, playback resumes from the current position.
      * If there is no track to play, this has no effect.
      * If CanPlay is false, attempting to call this method should have no effect.
+     * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html#Method:Play">freedesktop.org</a>
      */
     public MPRISBuilder setOnPlay(Runnable onPlay) {
         this.playerValues.put("OnPlay", onPlay);
@@ -525,7 +526,7 @@ public class MPRISBuilder {
      * A negative value seeks back. If this would mean seeking back further than the start of the track, the position is set to 0.
      * If the value passed in would mean seeking beyond the end of the track, acts like a call to Next.
      * If the CanSeek property is false, this has no effect.
-     * @param onSeek The number of microseconds to seek forward.
+     * @param onSeek Receives the number of microseconds to seek forward.
      * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html#Method:Seek">freedesktop.org</a>
      */
     public MPRISBuilder setOnSeek(TypeRunnable<Long> onSeek) {
@@ -594,7 +595,7 @@ public class MPRISBuilder {
      * If the uri scheme or the mime-type of the uri to open is not supported, this method does nothing and may raise an error. In particular, if the list of available uri schemes is empty, this method may not be implemented.
      * Clients should not assume that the Uri has been opened as soon as this method returns. They should wait until the mpris:trackid field in the Metadata property changes.
      * If the media player implements the TrackList interface, then the opened track should be made part of the tracklist, the org.mpris.MediaPlayer2.TrackList.TrackAdded or org.mpris.MediaPlayer2.TrackList.TrackListReplaced signal should be fired, as well as the org.freedesktop.DBus.Properties.PropertiesChanged signal on the tracklist interface.
-     * @param onOpenURI Uri of the track to load. Its uri scheme should be an element of the org.mpris.MediaPlayer2.SupportedUriSchemes property and the mime-type should match one of the elements of the org.mpris.MediaPlayer2.SupportedMimeTypes.
+     * @param onOpenURI Receives the uri of the track to load. Its uri scheme should be an element of the org.mpris.MediaPlayer2.SupportedUriSchemes property and the mime-type should match one of the elements of the org.mpris.MediaPlayer2.SupportedMimeTypes.
      * @see <a href="https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html#Method:OpenUri">freedesktop.org</a>
      */
     public MPRISBuilder setOnOpenURI(TypeRunnable<String> onOpenURI) {
@@ -603,10 +604,11 @@ public class MPRISBuilder {
     }
 
     /**
+     * Exports the player on the session bus as org.mpris.MediaPlayer2.&lt;playerName&gt;
      *
-     * @param playerName The name of the player e.g., NTify or Spotify
+     * @param playerName The name of the player e.g., NTify or Spotify. Must be a valid D-Bus name element (no spaces)
      * @return Instance of MPRIS
-     * @throws DBusException
+     * @throws DBusException If exporting the object or requesting the bus name fails
      */
     public MPRIS build(String playerName) throws DBusException {
         return new MPRIS(mediaPlayerValues, playerValues, playerName, trackList, playlists, this.connection);

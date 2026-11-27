@@ -1,8 +1,14 @@
 package org.mpris.mpris;
 
+/**
+ * The loop / repeat status
+ */
 public enum LoopStatus {
+    /** Playback stops when there are no more tracks */
     NONE("None"),
+    /** The current track is repeated */
     TRACK("Track"),
+    /** Playback loops through the list of tracks */
     PLAYLIST("Playlist");
 
     private final String asString;

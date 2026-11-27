@@ -10,6 +10,20 @@ The Media Player Remote Interfacing Specification is a standard D-Bus interface 
 
 It provides a mechanism for discovery, querying and basic playback control of compliant media players, as well as a tracklist interface which is used to add context to the active media item.
 
+## Installation
+
+Requires Java 8 or newer and a D-Bus session bus.
+
+```xml
+<dependency>
+    <groupId>de.werwolf2303</groupId>
+    <artifactId>mpris-java</artifactId>
+    <version>2.0.0</version>
+</dependency>
+```
+
+API documentation: [Javadoc](https://ntifyapp.werwolf2303.de/mpris-java/apidocs/)
+
 ## Example
 
 ### Basic Player
@@ -118,3 +132,53 @@ new MPRISBuilder()
     })
     .build(ApplicationUtils.getName());
 ```
+
+### TrackList and Playlists
+
+Both interfaces are optional. They have to be added before calling `build`.
+
+```java
+TrackListImpl trackList = new TrackListImpl.TrackListBuilder()
+    .setTracks(Collections.singletonList(new DBusPath("/org/example/track/1")))
+    .setOnGoTo(new TypeRunnable<DBusPath>() {
+        @Override
+        public void run(DBusPath trackId) {
+            // Play the track
+        }
+    })
+    .build();
+
+PlaylistsImpl playlists = new PlaylistsImpl.PlaylistsBuilder()
+    .setPlaylistCount(1)
+    .setOnGetPlaylists(new ReturnableTypeRunnable<List<Playlists.Playlist>, PlaylistsImpl.GetPlaylists>() {
+        @Override
+        public List<Playlists.Playlist> run(PlaylistsImpl.GetPlaylists request) {
+            return Collections.singletonList(
+                new Playlists.Playlist(new DBusPath("/org/example/playlist/1"), "Favorites", ""));
+        }
+    })
+    .build();
+
+MPRIS mpris = new MPRISBuilder()
+    .addTrackListSupport(trackList)
+    .addPlaylistsSupport(playlists)
+    .setCanControl(true)
+    .build("example");
+```
+
+## Publishing
+
+Pushes to `master` that change `src/main` or `pom.xml` run the [publish workflow](.github/workflows/publish.yml).
+It publishes to Maven Central if the version in `pom.xml` is not published yet, so bump the version to release changes.
+
+The workflow needs these repository secrets:
+
+| Secret | Content |
+| --- | --- |
+| `CENTRAL_USERNAME` | Username of a [Central Portal](https://central.sonatype.com) user token |
+| `CENTRAL_PASSWORD` | Password of that token |
+| `GPG_PRIVATE_KEY` | ASCII armored private signing key (`gpg --armor --export-secret-keys <key id>`) |
+| `GPG_PASSPHRASE` | Passphrase of the key |
+
+The namespace `de.werwolf2303` has to be verified in the Central Portal, and the public key has to be uploaded to a
+key server such as `keyserver.ubuntu.com`.
