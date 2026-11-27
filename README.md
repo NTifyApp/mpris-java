@@ -10,15 +10,18 @@ The Media Player Remote Interfacing Specification is a standard D-Bus interface 
 
 It provides a mechanism for discovery, querying and basic playback control of compliant media players, as well as a tracklist interface which is used to add context to the active media item.
 
-## Installation
+## Usage with Maven
 
 Requires Java 8 or newer and a D-Bus session bus.
+
+Add the dependency to your `pom.xml` and replace `VERSION` with the
+[latest version on Maven Central](https://central.sonatype.com/artifact/de.werwolf2303/mpris-java):
 
 ```xml
 <dependency>
     <groupId>de.werwolf2303</groupId>
     <artifactId>mpris-java</artifactId>
-    <version>2.0.0</version>
+    <version>VERSION</version>
 </dependency>
 ```
 
